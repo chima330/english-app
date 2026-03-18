@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English WPM Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="max-w-2xl mx-auto">
+        <!-- ヘッダー -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-slate-800 mb-2">WPM Speed Calculator</h1>
+            <p class="text-slate-600">英文の読解速度を測定しましょう</p>
+        </div>
+
+        <!-- メインコンテンツ -->
+        <div class="glass-card rounded-2xl p-6 shadow-sm mb-6">
+            <!-- テキスト入力エリア -->
+            <div class="mb-4">
+                <label for="text-input" class="block text-sm font-medium text-slate-700 mb-2">英文を貼り付けてください</label>
+                <textarea 
+                    id="text-input" 
+                    class="w-full h-64 p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-slate-700 leading-relaxed"
+                    placeholder="Paste your English text here..."
+                ></textarea>
+            </div>
+
+            <!-- ステータス表示 -->
+            <div class="flex flex-wrap gap-4 mb-6 text-sm">
+                <div class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full border border-blue-100">
+                    単語数: <span id="word-count-display" class="font-bold">0</span> words
+                </div>
+                <div id="timer-display" class="bg-slate-100 text-slate-700 px-3 py-1 rounded-full border border-slate-200">
+                    経過時間: <span id="time-val" class="font-bold">0.0</span> 秒
+                </div>
+            </div>
+
+            <!-- 操作ボタン -->
+            <div class="flex gap-4">
+                <button 
+                    id="start-btn" 
+                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-blue-200 active:scale-95"
+                >
+                    読み始める (Start)
+                </button>
+                <button 
+                    id="stop-btn" 
+                    disabled
+                    class="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-emerald-100 active:scale-95"
+                >
+                    読み終えた (Finished)
+                </button>
+                <button 
+                    id="reset-btn" 
+                    class="px-6 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 rounded-xl transition-colors"
+                >
+                    リセット
+                </button>
+            </div>
+        </div>
+
+        <!-- 結果表示エリア -->
+        <div id="result-card" class="hidden glass-card rounded-2xl p-6 shadow-md border-t-4 border-t-blue-500 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <h2 class="text-xl font-bold text-slate-800 mb-4 text-center">測定結果</h2>
+            <div class="grid grid-cols-3 gap-4 text-center">
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <p class="text-xs text-slate-500 mb-1">単語数</p>
+                    <p id="res-words" class="text-xl font-bold text-slate-800">-</p>
+                </div>
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <p class="text-xs text-slate-500 mb-1">時間</p>
+                    <p id="res-time" class="text-xl font-bold text-slate-800">-</p>
+                </div>
+                <div class="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                    <p class="text-xs text-blue-600 font-bold mb-1">WPM</p>
+                    <p id="res-wpm" class="text-2xl font-black text-blue-700">-</p>
+                </div>
+            </div>
+            <div class="mt-4 p-3 bg-blue-50 rounded-xl text-sm text-blue-800 text-center" id="wpm-comment">
+                <!-- ここに評価コメントが入ります -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const textInput = document.getElementById('text-input');
+        const wordCountDisplay = document.getElementById('word-count-display');
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const timerValDisplay = document.getElementById('time-val');
+        
+        const resultCard = document.getElementById('result-card');
+        const resWords = document.getElementById('res-words');
+        const resTime = document.getElementById('res-time');
+        const resWpm = document.getElementById('res-wpm');
+        const wpmComment = document.getElementById('wpm-comment');
+
+        let startTime;
+        let timerInterval;
+        let wordCount = 0;
+
+        function updateWordCount() {
+            const text = textInput.value.trim();
+            if (text === "") {
+                wordCount = 0;
+            } else {
+                wordCount = text.split(/\s+/).filter(word => word.length > 0).length;
+            }
+            wordCountDisplay.innerText = wordCount;
+        }
+
+        textInput.addEventListener('input', updateWordCount);
+
+        startBtn.addEventListener('click', () => {
+            if (wordCount === 0) {
+                alert("英文を入力してください");
+                return;
+            }
+
+            startTime = Date.now();
+            textInput.readOnly = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            resultCard.classList.add('hidden');
+
+            timerInterval = setInterval(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                timerValDisplay.innerText = elapsed.toFixed(1);
+            }, 100);
+        });
+
+        stopBtn.addEventListener('click', () => {
+            clearInterval(timerInterval);
+            const endTime = Date.now();
+            const elapsedSeconds = (endTime - startTime) / 1000;
+            const elapsedMinutes = elapsedSeconds / 60;
+
+            const wpm = Math.round(wordCount / elapsedMinutes);
+
+            resWords.innerText = wordCount;
+            resTime.innerText = elapsedSeconds.toFixed(1) + "秒";
+            resWpm.innerText = wpm;
+
+            let comment = "";
+            if (wpm < 100) comment = "まずはゆっくり、正確に読み進めましょう！";
+            else if (wpm < 150) comment = "平均的な読解スピードです。";
+            else if (wpm < 200) comment = "素晴らしい！ネイティブに近いスピードです。";
+            else comment = "驚異的なスピードです！速読の達人ですね。";
+            
+            wpmComment.innerText = comment;
+            resultCard.classList.remove('hidden');
+
+            stopBtn.disabled = true;
+        });
+
+        resetBtn.addEventListener('click', () => {
+            clearInterval(timerInterval);
+            textInput.readOnly = false;
+            textInput.value = "";
+            wordCount = 0;
+            wordCountDisplay.innerText = "0";
+            timerValDisplay.innerText = "0.0";
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            resultCard.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
